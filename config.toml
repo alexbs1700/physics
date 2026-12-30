@@ -80,3 +80,25 @@ rollout_step = 0.005            # fixed RK4 step shared by all models [s]
 lyapunov_total_time = 550.0     # time used for the exponent of each trajectory [s]
 worker_count = 6                # parallel processes for the exponents [-]
 output_directory = "data/ml"    # models and metrics, relative to the project root
+
+[ml.training]
+# Every network is trained with Adam and a cosine learning rate that decays to zero.
+step_count = 50000              # optimizer steps [-]
+batch_size = 1024               # states per step [-]
+seeds = [0, 1, 2]               # seeds of the final networks, the first for the search
+
+[ml.xgboost]
+tree_count = 1000               # maximum number of trees per output [-]
+early_stopping_rounds = 50      # rounds without a better validation error [-]
+
+# Search grids: 12 combinations per model. The best one has the largest mean horizon on
+# the validation trajectories, where unreached horizons count as the simulated time.
+[ml.search.mlp]
+width = [64, 128, 256]          # units per hidden layer [-]
+depth = [2, 3]                  # hidden layers [-]
+learning_rate = [1e-3, 3e-3]    # initial learning rate [-]
+
+[ml.search.xgboost]
+max_depth = [6, 8, 10]          # depth of each tree [-]
+min_child_weight = [1, 10]      # smallest number of states in a leaf [-]
+learning_rate = [0.1, 0.3]      # shrinkage of each tree [-]

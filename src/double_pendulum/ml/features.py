@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from double_pendulum.config import PROJECT_ROOT
 from double_pendulum.physics import hamilton_derivatives
 
 STATE_COLUMNS = ["theta1", "theta2", "p1", "p2"]
@@ -99,3 +100,34 @@ def encode_states(states: np.ndarray, momentum_scales: np.ndarray) -> np.ndarray
     """
     angles, momenta = states[:, :2], states[:, 2:]
     return np.hstack([np.sin(angles), np.cos(angles), momenta / momentum_scales])
+
+
+def load_split_states(config: dict[str, Any], split: str) -> np.ndarray:
+    """Load the canonical states of every trajectory of one split.
+
+    Args:
+        config: Full project configuration.
+        split: train, validation or test.
+
+    Returns:
+        States with shape `(trajectory, time, 4)`, ordered by `trajectory_id`.
+    """
+    df_trajectories = pd.read_parquet(PROJECT_ROOT / config["dataset"]["output_path"])
+    df_splits = assign_splits(df_trajectories, config["ml"])
+    return select_states(df_trajectories, df_splits.index[df_splits["split"] == split])
+
+
+def compute_scales(
+    train_states: np.ndarray, physics: dict[str, float]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute the scales of the momenta and the derivatives.
+
+    Args:
+        train_states: Training states with shape `(n, 4)`.
+        physics: `physics` section of the configuration.
+
+    Returns:
+        Standard deviations of (p1, p2) [kg m^2/s] and of dz/dt, in its units.
+    """
+    derivatives = compute_exact_derivatives(train_states, physics)
+    return train_states[:, 2:].std(axis=0), derivatives.std(axis=0)
