@@ -19,7 +19,9 @@ documentation. It contains no machine learning yet.
   Lyapunov exponent. The prediction horizon is
   $t \approx (1/\lambda) \ln(\delta_{\max} / \delta_0)$.
 
-The full derivation is in [docs/physics.md](docs/physics.md).
+![Regular and chaotic trajectories in state space](docs/figures/state_space.png)
+
+The full derivation, with diagrams, is in [docs/physics.md](docs/physics.md).
 
 With the default configuration:
 
@@ -48,6 +50,7 @@ All parameters, with their units, are in [config.toml](config.toml).
 
 ```bash
 uv run generate-dataset    # writes data/trajectories.parquet
+uv run create-figures      # writes docs/figures/*.png
 uv run create-animation    # writes assets/double_pendulum.gif
 uv run estimate-lyapunov   # prints the exponent, Lyapunov time and horizon
 ```
@@ -82,7 +85,7 @@ uv run pytest
 
 ```text
 config.toml               all parameters
-docs/physics.md           full derivation
+docs/physics.md           full derivation, with its figures in docs/figures/
 assets/                   animation
 src/double_pendulum/
   config.py               configuration loading
@@ -91,6 +94,7 @@ src/double_pendulum/
   lyapunov.py             Lyapunov exponent and prediction horizon
   dataset.py              dataset generation
   animation.py            GIF creation
+  figures.py              figures of the documentation
 tests/                    physical checks
 ```
 
