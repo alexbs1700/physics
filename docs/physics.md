@@ -6,8 +6,8 @@ This document derives every equation used in the code. The equations of motion a
 
 The route is always the same. First choose coordinates that describe the pendulum with
 as few numbers as possible. Then write its energy in those coordinates. From the energy,
-two standard recipes (Euler-Lagrange and Hamilton) give the equations of motion. Finally,
-use those equations to ask how far ahead the motion can be predicted.
+two standard recipes (Euler-Lagrange and Hamilton) give the equations of motion.
+Finally, use those equations to ask how far ahead the motion can be predicted.
 
 1. [Coordinates and energies](#1-coordinates-and-energies)
 2. [Euler-Lagrange equations](#2-euler-lagrange-equations)
@@ -34,15 +34,15 @@ Two masses in a plane have four Cartesian coordinates, but the two rods fix two
 distances. Only two numbers remain free, and the two angles are the natural choice: they
 satisfy the constraints automatically, so the forces in the rods never appear.
 
-**Positions.** The pivot is the origin and $y$ points upwards. Each rod is the hypotenuse
-of a right triangle with a vertical side, so its horizontal and vertical extents are
-$l_i \sin\theta_i$ and $l_i \cos\theta_i$. The second mass hangs from the first, so its
-position is added to that of the first:
+**Positions.** The pivot is the origin and $y$ points upwards. Each rod is the
+hypotenuse of a right triangle with a vertical side, so its horizontal and vertical
+extents are $l_i \sin\theta_i$ and $l_i \cos\theta_i$. The second mass hangs from the
+first, so its position is added to that of the first:
 
 ```math
 \begin{aligned}
-x_1 &= l_1 \sin\theta_1, & y_1 &= -l_1 \cos\theta_1, \\
-x_2 &= x_1 + l_2 \sin\theta_2, & y_2 &= y_1 - l_2 \cos\theta_2 .
+x_1 &= l_1 \sin\theta_1, & y_1 &= -l_1 \cos\theta_1,
+\\ x_2 &= x_1 + l_2 \sin\theta_2, & y_2 &= y_1 - l_2 \cos\theta_2 .
 \end{aligned}
 ```
 
@@ -51,14 +51,14 @@ respect to time, using the chain rule:
 
 ```math
 \begin{aligned}
-\dot x_1 &= l_1 \omega_1 \cos\theta_1, & \dot y_1 &= l_1 \omega_1 \sin\theta_1, \\
-\dot x_2 &= \dot x_1 + l_2 \omega_2 \cos\theta_2, &
+\dot x_1 &= l_1 \omega_1 \cos\theta_1, & \dot y_1 &= l_1 \omega_1 \sin\theta_1,
+\\ \dot x_2 &= \dot x_1 + l_2 \omega_2 \cos\theta_2, &
 \dot y_2 &= \dot y_1 + l_2 \omega_2 \sin\theta_2 .
 \end{aligned}
 ```
 
-Then $v_i^2 = \dot x_i^2 + \dot y_i^2$. The squared speeds follow from the cosine of a difference. With
-$\Delta = \theta_1 - \theta_2$, that is
+Then $v_i^2 = \dot x_i^2 + \dot y_i^2$. The squared speeds follow from the cosine of a
+difference. With $\Delta = \theta_1 - \theta_2$, that is
 $\cos\Delta = \cos\theta_1 \cos\theta_2 + \sin\theta_1 \sin\theta_2$:
 
 ```math
@@ -190,7 +190,7 @@ $m_1 + m_2 \sin^2\Delta + m_2 \cos^2\Delta = M$:
 }
 ```
 
-The denominators never vanish because $m_1 > 0$. Together with
+The denominators never vanish because $m_1 \gt 0$. Together with
 $\dot\theta_i = \omega_i$, these are the four first-order equations in
 `euler_lagrange_derivatives`.
 
@@ -207,13 +207,13 @@ equations derived from the energy itself, which makes its conservation explicit.
 = A \begin{pmatrix} \omega_1 \\ \omega_2 \end{pmatrix},
 \qquad
 A = \begin{pmatrix}
-  M l_1^2 & m_2 l_1 l_2 \cos\Delta \\
-  m_2 l_1 l_2 \cos\Delta & m_2 l_2^2
+  M l_1^2 & m_2 l_1 l_2 \cos\Delta
+  \\ m_2 l_1 l_2 \cos\Delta & m_2 l_2^2
 \end{pmatrix} .
 ```
 
 This is `velocities_to_momenta`. The determinant is
-$\det A = m_2 l_1^2 l_2^2 (m_1 + m_2 \sin^2\Delta) > 0$, so the conversion is always
+$\det A = m_2 l_1^2 l_2^2 (m_1 + m_2 \sin^2\Delta) \gt 0$, so the conversion is always
 invertible. The inverse is `momenta_to_velocities`:
 
 ```math
@@ -225,10 +225,10 @@ invertible. The inverse is `momenta_to_velocities`:
 ```
 
 **Legendre transform.** This is the standard way to change the variables from velocities
-to momenta without losing information. The Hamiltonian is $H = \sum_i p_i \omega_i - L$, written in
-terms of angles and momenta. The kinetic energy is
-$T = \tfrac{1}{2} \omega^\top A \omega$, so $\sum_i p_i \omega_i = 2T$ and
-$H = 2T - (T - V) = T + V$, the total energy. Using $\omega = A^{-1} p$:
+to momenta without losing information. The Hamiltonian is $H = \sum_i p_i \omega_i - L$,
+written in terms of angles and momenta. The kinetic energy is
+$T = \tfrac{1}{2} \omega^\top A \omega$, so $\sum_i p_i \omega_i = 2T$ and $H = 2T - (T - V) = T + V$, the
+total energy. Using $\omega = A^{-1} p$:
 
 ```math
 H = \frac{
@@ -255,8 +255,8 @@ The derivatives of $L$ are already in section 2, so:
 ```math
 \boxed{
 \begin{aligned}
-\dot p_1 &= -m_2 l_1 l_2 \omega_1 \omega_2 \sin\Delta - M g l_1 \sin\theta_1 , \\
-\dot p_2 &= \phantom{-} m_2 l_1 l_2 \omega_1 \omega_2 \sin\Delta
+\dot p_1 &= -m_2 l_1 l_2 \omega_1 \omega_2 \sin\Delta - M g l_1 \sin\theta_1 ,
+\\ \dot p_2 &= \phantom{-} m_2 l_1 l_2 \omega_1 \omega_2 \sin\Delta
   - m_2 g l_2 \sin\theta_2 .
 \end{aligned}
 }
@@ -287,18 +287,18 @@ compares them only over a short interval.
 ### Energy drift
 
 The exact solution conserves energy, so any change in the computed energy is numerical
-error. The figure follows the chaotic reference trajectory for 100 s, with a total energy
-of about 16 J:
+error. The figure follows the chaotic reference trajectory for 100 s, with a total
+energy of about 16 J:
 
 ![Energy drift of both formulations, and its dependence on the tolerance](figures/energy_drift.png)
 
 - **Left:** with the default tolerance both formulations stay within about
-  $3 \times 10^{-8}$ J. The slow trend is the real drift of the integrator, because
-  DOP853 does not conserve energy exactly. Most of the narrow spikes are not drift: they
-  come from interpolating between integration steps to obtain equally spaced samples, and
-  the energy returns to the trend right after them.
-- **Right:** making the tolerance 100 times stricter reduces the largest drift by a factor
-  of the same order, so the error is controlled by the tolerance.
+  $3 \times 10^{-8}$ J. The slow trend is the real drift of the integrator, because DOP853 does
+  not conserve energy exactly. Most of the narrow spikes are not drift: they come from
+  interpolating between integration steps to obtain equally spaced samples, and the
+  energy returns to the trend right after them.
+- **Right:** making the tolerance 100 times stricter reduces the largest drift by a
+  factor of the same order, so the error is controlled by the tolerance.
 
 A small drift is necessary for a good solution, but it is not sufficient. Section 7
 explains [why](#consequence-for-the-simulated-data).
@@ -313,8 +313,8 @@ normal modes, in which both masses oscillate with the same frequency:
 
 The amplitudes are exaggerated, and the gray pendulum is the opposite end of the swing.
 To find these modes, keep terms up to second order in small angles and velocities in
-$L$, which means $\cos\Delta \to 1$ in the kinetic term. Equations (1) and (2), multiplied by $l_1$ and
-$m_2 l_2$, become $A_0 \ddot\theta + K \theta = 0$ with:
+$L$, which means $\cos\Delta \to 1$ in the kinetic term. Equations (1) and (2),
+multiplied by $l_1$ and $m_2 l_2$, become $A_0 \ddot\theta + K \theta = 0$ with:
 
 ```math
 A_0 = \begin{pmatrix} M l_1^2 & m_2 l_1 l_2 \\ m_2 l_1 l_2 & m_2 l_2^2 \end{pmatrix},
@@ -347,14 +347,14 @@ about $10^{-3}$ rad, and compare the measured frequency with $\Omega_\pm$.
 ## 6. Trajectories in state space
 
 The angles alone do not determine the future: the velocities are also needed. The state
-$(\theta_1, \theta_2, \omega_1, \omega_2)$ is a point in a four-dimensional space, and the
-motion is a curve in it. The figure shows two projections of that curve, one per
+$(\theta_1, \theta_2, \omega_1, \omega_2)$ is a point in a four-dimensional space, and
+the motion is a curve in it. The figure shows two projections of that curve, one per
 pendulum, for two starts from rest:
 
 ![Regular and chaotic trajectories projected on the angle and velocity of each pendulum](figures/state_space.png)
 
-- **Regular**, from $\theta_1 = \theta_2 = 0.5$ rad: the curve fills a well-defined band.
-  The motion combines two frequencies, close to the normal modes of section 5.
+- **Regular**, from $\theta_1 = \theta_2 = 0.5$ rad: the curve fills a well-defined
+  band. The motion combines two frequencies, close to the normal modes of section 5.
 - **Chaotic**, from $\theta_1 = 2$ and $\theta_2 = 2.5$ rad: the curve wanders without a
   visible pattern, and the pendulums turn over completely. A curve that leaves through
   $\pi$ comes back through $-\pi$, because both are the same position.
@@ -407,7 +407,8 @@ and a constant factor vanishes in the limit. The prediction horizon does depend 
 
 ### Benettin's method
 
-The separation cannot be followed for long, because it saturates. Following Benettin et al. [2, 3], the code renormalizes it:
+The separation cannot be followed for long, because it saturates. Following Benettin et
+al. [2, 3], the code renormalizes it:
 
 1. Start two trajectories separated by $\delta_0$.
 2. Integrate both for an interval $\tau$ and measure the separation $\delta_k$.
