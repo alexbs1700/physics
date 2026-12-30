@@ -7,8 +7,38 @@ starts soon lead to completely different motions. This project asks: **for how l
 a machine learning model predict a chaotic system, compared with the limit that chaos
 itself imposes?**
 
-This first phase builds the physical base: simulation, dataset, chaos analysis and
-documentation. It contains no machine learning yet.
+**Short answer:** a neural network with the structure of Hamiltonian mechanics predicts
+new chaotic trajectories for 4.4 s, a standard network for 2.8 s and XGBoost for 0.4 s.
+With more energy than in the training data, their median horizon is below 0.3 s.
+
+## Results
+
+![Reference simulation and the predictions of XGBoost, the MLP and the HNN](assets/model_comparison.gif)
+
+The models learn $dz/dt$ from simulated data, and the same integrator turns their
+predictions into trajectories. The horizon is the time until the error exceeds a fixed
+threshold. The table shows its median in seconds over 50 test trajectories per group, with
+the standard deviation over three seeds for the networks.
+
+| Model | Low energy | High energy (chaotic) | Higher energy than in training |
+| --- | --- | --- | --- |
+| Persistence (nothing moves) | 0.04 | 0.04 | 0.04 |
+| XGBoost | 0.35 | 0.43 | 0.12 |
+| Standard network (MLP) | 8.9 ± 0.5 | 2.8 ± 0.3 | 0.11 ± 0.02 |
+| Hamiltonian network (HNN) | > 12 | 4.4 ± 0.3 | 0.22 ± 0.08 |
+| Exact equations, same integrator | > 12 | > 12 | 9.1 |
+
+- **Physics in the structure helps.** The HNN learns an energy and derives the motion from
+  it. On the same high energy trajectories it lasts 1.9 s longer than the MLP (95 %
+  interval: 1.4 to 2.4 s), with four times fewer parameters.
+- **Physics in the loss did not help.** Penalizing changes in the true energy gave no
+  measurable improvement in any model, and a large penalty made them worse.
+- **No model extrapolates.** The HNN conserves an energy, but not the right one where it
+  has no data.
+- **Conserving energy is not the same as being right.** Persistence conserves it perfectly.
+
+These results use exact derivatives without noise, an idealized case. The method, all the
+metrics and the limitations are in [docs/ml.md](docs/ml.md).
 
 ## Physics in brief
 
@@ -41,7 +71,8 @@ It requires [uv](https://docs.astral.sh/uv/), which also installs Python 3.12 if
 From the project folder:
 
 ```bash
-uv sync
+uv sync              # simulation, dataset, figures and Lyapunov exponent
+uv sync --group ml   # also the machine learning models
 ```
 
 ## Usage
@@ -54,6 +85,19 @@ uv run create-figures      # writes docs/figures/*.png
 uv run create-animation    # writes assets/double_pendulum.gif
 uv run estimate-lyapunov   # prints the exponent, Lyapunov time and horizon
 ```
+
+To repeat the comparison of the models, after generating the dataset:
+
+```bash
+uv run --group ml python -m double_pendulum.ml.train                   # about 50 min
+uv run --group ml python -m double_pendulum.ml.evaluate --split test   # about 10 min
+uv run --group ml python -m double_pendulum.ml.report                  # figures and GIF
+uv run --group ml jupyter nbconvert --to notebook --execute --inplace \
+  notebooks/01_model_comparison.ipynb
+```
+
+The times are for an Apple M4, using only the CPU. Models and metrics are saved in
+`data/ml/`, outside git.
 
 The dataset has one row per sample:
 
@@ -77,7 +121,8 @@ initial condition ([details](docs/physics.md#consequence-for-the-simulated-data)
 uv run pre-commit install
 uv run ruff check .
 uv run ruff format --check .
-uv run pytest
+uv run pytest               # physics tests
+uv run --group ml pytest    # also the tests of the models
 ```
 
 ## Structure
@@ -85,7 +130,9 @@ uv run pytest
 ```text
 config.toml               all parameters
 docs/physics.md           full derivation, with its figures in docs/figures/
-assets/                   animation
+docs/ml.md                method, results and limitations of the comparison
+notebooks/                comparison of the models, step by step
+assets/                   animations
 src/double_pendulum/
   config.py               configuration loading
   physics.py              equations of motion, momenta and energy
@@ -94,13 +141,20 @@ src/double_pendulum/
   dataset.py              dataset generation
   animation.py            GIF creation
   figures.py              figures of the documentation
-tests/                    physical checks
+  ml/
+    features.py           split, inputs and targets
+    models.py             MLP, HNN and XGBoost
+    losses.py             data and energy losses
+    train.py              training and hyperparameter search
+    evaluate.py           rollouts and metrics
+    report.py             figures, paired comparison and GIF
+tests/                    checks of the physics and the models
 ```
 
 ## Next steps
 
-- [ ] Pending: train machine learning models to predict the trajectories.
-- [ ] Pending: compare their prediction horizons, measured in Lyapunov times.
+- [ ] Train with noisy states and estimated derivatives, as with real measurements.
+- [ ] Study how the horizon changes with the amount and the energy of the training data.
 
 ## References
 
@@ -121,6 +175,16 @@ Physics and methods:
   Differential Equations I: Nonstiff Problems*, Springer (1993).
   [doi:10.1007/978-3-540-78862-1](https://doi.org/10.1007/978-3-540-78862-1)
 
+Machine learning:
+
+- XGBoost: T. Chen and C. Guestrin, *Proceedings of the 22nd ACM SIGKDD International
+  Conference on Knowledge Discovery and Data Mining*, 785-794 (2016).
+  [doi:10.1145/2939672.2939785](https://doi.org/10.1145/2939672.2939785)
+- Hamiltonian neural networks: S. Greydanus, M. Dzamba and J. Yosinski, *Advances in Neural
+  Information Processing Systems* 32 (2019).
+  [arXiv:1906.01563](https://doi.org/10.48550/arXiv.1906.01563)
+- The rest are in [docs/ml.md](docs/ml.md#references).
+
 Software:
 
 - SciPy: P. Virtanen et al., *Nature Methods* 17, 261-272 (2020).
@@ -129,5 +193,7 @@ Software:
   [doi:10.1038/s41586-020-2649-2](https://doi.org/10.1038/s41586-020-2649-2)
 - pandas: W. McKinney, *Proceedings of the 9th Python in Science Conference*, 56-61
   (2010). [doi:10.25080/Majora-92bf1922-00a](https://doi.org/10.25080/Majora-92bf1922-00a)
+- PyTorch: A. Paszke et al., *Advances in Neural Information Processing Systems* 32 (2019).
+  [arXiv:1912.01703](https://doi.org/10.48550/arXiv.1912.01703)
 - Matplotlib: J. D. Hunter, *Computing in Science & Engineering* 9(3), 90-95 (2007).
   [doi:10.1109/MCSE.2007.55](https://doi.org/10.1109/MCSE.2007.55)
