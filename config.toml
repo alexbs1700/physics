@@ -67,3 +67,16 @@ drift_tolerances = [1e-9, 1e-11, 1e-13]  # values of rtol and atol compared [-]
 separation_duration = 20.0      # time shown in the separation figure [s]
 dpi = 160                       # resolution [pixel/inch]
 output_directory = "docs/figures"  # relative to the project root
+
+[ml]
+# Energy groups, by the energy of the initial state. The possible potential energies go
+# from -29.4 to 29.4 J. Training and validation never see the extrapolation group.
+low_energy_limit = -10.0        # upper limit of the low energy group [J]
+high_energy_limit = 10.0        # upper limit of the high energy group [J]
+test_count_per_group = 50       # test trajectories in each of the three groups [-]
+validation_count_per_group = 20 # validation trajectories, low and high groups [-]
+split_seed = 0                  # seed of the split [-]
+rollout_step = 0.005            # fixed RK4 step shared by all models [s]
+lyapunov_total_time = 550.0     # time used for the exponent of each trajectory [s]
+worker_count = 6                # parallel processes for the exponents [-]
+output_directory = "data/ml"    # models and metrics, relative to the project root
