@@ -1,0 +1,16 @@
+# All quantities use SI units and radians.
+
+[physics]
+g = 9.81   # gravitational acceleration [m/s^2]
+m1 = 1.0   # mass of the upper bob [kg]
+m2 = 1.0   # mass of the lower bob [kg]
+l1 = 1.0   # length of the upper rod [m]
+l2 = 1.0   # length of the lower rod [m]
+
+[integration]
+formulation = "euler_lagrange"  # "euler_lagrange" or "hamilton"
+method = "DOP853"               # scipy.integrate.solve_ivp method
+rtol = 1e-11                    # relative tolerance [-]
+atol = 1e-11                    # absolute tolerance [units of each state variable]
+duration = 20.0                 # length of each simulated trajectory [s]
+sampling_interval = 0.01        # time between stored samples [s]
