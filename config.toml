@@ -98,6 +98,11 @@ width = [64, 128, 256]          # units per hidden layer [-]
 depth = [2, 3]                  # hidden layers [-]
 learning_rate = [1e-3, 3e-3]    # initial learning rate [-]
 
+[ml.search.hnn]
+width = [64, 128, 256]          # units per hidden layer [-]
+depth = [2, 3]                  # hidden layers [-]
+learning_rate = [1e-3, 3e-3]    # initial learning rate [-]
+
 [ml.search.xgboost]
 max_depth = [6, 8, 10]          # depth of each tree [-]
 min_child_weight = [1, 10]      # smallest number of states in a leaf [-]

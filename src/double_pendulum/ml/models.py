@@ -71,7 +71,89 @@ class DerivativeMLP(nn.Module):
         return self.network(inputs) * self.derivative_scales
 
 
-NETWORK_CLASSES: dict[str, type[nn.Module]] = {"mlp": DerivativeMLP}
+def apply_hamilton_equations(
+    compute_hamiltonian: Callable[[torch.Tensor], torch.Tensor],
+    states: torch.Tensor,
+    create_graph: bool,
+) -> torch.Tensor:
+    """Obtain dz/dt from a scalar Hamiltonian with automatic differentiation.
+
+    The gradient is taken with respect to the physical coordinates. Any scaling of the
+    inputs happens inside `compute_hamiltonian`, so the chain rule includes it.
+
+    Args:
+        compute_hamiltonian: Function that maps states `(n, 4)` to energies `(n, 1)`.
+        states: Canonical states with shape `(n, 4)`.
+        create_graph: Whether the result must be differentiable, as in training.
+
+    Returns:
+        (dH/dp1, dH/dp2, -dH/dtheta1, -dH/dtheta2) with shape `(n, 4)`.
+    """
+    with torch.enable_grad():
+        states = states.detach().requires_grad_()
+        # Each energy depends only on its own state, so the sum separates by rows.
+        total = compute_hamiltonian(states).sum()
+        (gradient,) = torch.autograd.grad(total, states, create_graph=create_graph)
+    return torch.cat([gradient[:, 2:], -gradient[:, :2]], dim=1)
+
+
+class HamiltonianNetwork(nn.Module):
+    """Network that predicts a scalar H(z), whose gradient gives dz/dt."""
+
+    def __init__(
+        self,
+        width: int,
+        depth: int,
+        momentum_scales: np.ndarray,
+        derivative_scales: np.ndarray,
+    ) -> None:
+        """Create the network.
+
+        Args:
+            width: Units per hidden layer.
+            depth: Number of hidden layers.
+            momentum_scales: Scales of p1 and p2 [kg m^2/s].
+            derivative_scales: Scales of dz/dt, in its units.
+        """
+        super().__init__()
+        self.network = build_tanh_network(width, depth, output_count=1)
+        self.register_buffer("momentum_scales", torch.tensor(momentum_scales).float())
+        self.register_buffer(
+            "derivative_scales", torch.tensor(derivative_scales).float()
+        )
+        # Momentum times angular velocity is an energy, the natural scale of H.
+        self.energy_scale = float(np.mean(momentum_scales * derivative_scales[:2]))
+
+    def compute_hamiltonian(self, states: torch.Tensor) -> torch.Tensor:
+        """Predict the energy, up to an arbitrary constant.
+
+        Args:
+            states: Canonical states with shape `(n, 4)`.
+
+        Returns:
+            Energies [J] with shape `(n, 1)`.
+        """
+        inputs = encode_state_tensor(states, self.momentum_scales)
+        return self.network(inputs) * self.energy_scale
+
+    def forward(self, states: torch.Tensor) -> torch.Tensor:
+        """Predict dz/dt with the Hamilton equations of the learned energy.
+
+        Args:
+            states: Canonical states with shape `(n, 4)`.
+
+        Returns:
+            Derivatives in physical units, with shape `(n, 4)`.
+        """
+        return apply_hamilton_equations(
+            self.compute_hamiltonian, states, create_graph=self.training
+        )
+
+
+NETWORK_CLASSES: dict[str, type[nn.Module]] = {
+    "mlp": DerivativeMLP,
+    "hnn": HamiltonianNetwork,
+}
 
 
 def encode_state_tensor(
@@ -101,6 +183,7 @@ def wrap_network(network: nn.Module) -> DerivativeFunction:
     Returns:
         Function with the same mapping on NumPy arrays.
     """
+    network.eval()
 
     def compute_derivatives(states: np.ndarray) -> np.ndarray:
         derivatives = network(torch.from_numpy(states).float())
