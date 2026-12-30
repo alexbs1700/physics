@@ -91,6 +91,11 @@ seeds = [0, 1, 2]               # seeds of the final networks, the first for the
 tree_count = 1000               # maximum number of trees per output [-]
 early_stopping_rounds = 50      # rounds without a better validation error [-]
 
+[ml.energy_loss]
+# The loss is data_loss + lambda_energy * energy_loss. Both terms are dimensionless, see
+# docs/ml.md. The models of the search are the case lambda_energy = 0.
+lambda_values = [0.01, 0.1, 1.0, 10.0]  # weights compared [-]
+
 # Search grids: 12 combinations per model. The best one has the largest mean horizon on
 # the validation trajectories, where unreached horizons count as the simulated time.
 [ml.search.mlp]

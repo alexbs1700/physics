@@ -6,6 +6,12 @@ import torch
 from double_pendulum.config import load_config
 from double_pendulum.ml.evaluate import compute_separation, find_prediction_horizon
 from double_pendulum.ml.features import assign_splits, compute_exact_derivatives
+from double_pendulum.ml.losses import (
+    build_xgboost_objective,
+    compute_data_loss,
+    compute_energy_loss,
+    compute_power_scale,
+)
 from double_pendulum.ml.models import apply_hamilton_equations
 
 CONFIG = load_config()
@@ -76,3 +82,39 @@ def test_hnn_structure_reproduces_the_simulator():
     np.testing.assert_allclose(
         derivatives.numpy(), compute_exact_derivatives(STATES, CONFIG["physics"])
     )
+
+
+def test_energy_loss_is_zero_for_exact_derivatives():
+    derivatives = compute_exact_derivatives(STATES, CONFIG["physics"])
+    power_scale = compute_power_scale(derivatives)
+    assert compute_energy_loss(derivatives, derivatives, power_scale) < 1e-25
+    assert compute_energy_loss(1.1 * derivatives + 1, derivatives, power_scale) > 1e-3
+
+
+def test_xgboost_objective_matches_finite_differences():
+    lambda_energy, step = 0.7, 1e-4
+    targets = compute_exact_derivatives(STATES, CONFIG["physics"])
+    scales = targets.std(axis=0)
+    predictions = np.random.default_rng(1).normal(size=targets.shape)
+
+    def compute_total_loss(scaled_predictions):
+        predicted = scaled_predictions * scales
+        energy_loss = compute_energy_loss(
+            predicted, targets, compute_power_scale(targets)
+        )
+        data_loss = compute_data_loss(predicted, targets, scales)
+        return 2 * len(targets) * (data_loss + lambda_energy * energy_loss)
+
+    gradient, hessian_diagonal = build_xgboost_objective(
+        targets, scales, lambda_energy
+    )(targets / scales, predictions)
+    for row, column in [(0, 0), (3, 1), (7, 2), (9, 3)]:
+        shift = np.zeros_like(predictions)
+        shift[row, column] = step
+        losses = [compute_total_loss(predictions + k * shift) for k in (-1, 0, 1)]
+        numerical_gradient = (losses[2] - losses[0]) / (2 * step)
+        numerical_hessian = (losses[2] - 2 * losses[1] + losses[0]) / step**2
+        assert gradient[row, column] == pytest.approx(numerical_gradient, rel=1e-5)
+        assert hessian_diagonal[row, column] == pytest.approx(
+            numerical_hessian, rel=1e-2
+        )

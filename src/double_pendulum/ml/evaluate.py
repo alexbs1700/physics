@@ -319,12 +319,13 @@ def load_selected_models(
         df_runs = pd.read_parquet(runs_path)
         for run in df_runs[df_runs["selected"]].itertuples():
             model_path = output_directory / "models" / run.file_stem
-            if run.model == "xgboost":
+            base_name = run.model.removesuffix("_energy")
+            if base_name == "xgboost":
                 regressor = XGBRegressor()
                 regressor.load_model(f"{model_path}.ubj")
                 compute_derivatives = wrap_xgboost(regressor, *scales)
             else:
-                network_class = NETWORK_CLASSES[run.model]
+                network_class = NETWORK_CLASSES[base_name]
                 compute_derivatives = wrap_network(
                     load_network(f"{model_path}.pt", network_class)
                 )
