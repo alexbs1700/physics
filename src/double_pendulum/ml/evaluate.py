@@ -1,12 +1,13 @@
 """Rollouts, metrics and comparison of the models with the reference simulation."""
 
-from collections.abc import Callable
+import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from xgboost import XGBRegressor
 
 from double_pendulum.config import PROJECT_ROOT, load_config
 from double_pendulum.lyapunov import (
@@ -18,11 +19,17 @@ from double_pendulum.lyapunov import (
 from double_pendulum.ml.features import (
     assign_splits,
     compute_exact_derivatives,
-    select_states,
+    compute_scales,
+    load_split_states,
+)
+from double_pendulum.ml.models import (
+    NETWORK_CLASSES,
+    DerivativeFunction,
+    load_network,
+    wrap_network,
+    wrap_xgboost,
 )
 from double_pendulum.physics import compute_energy, momenta_to_velocities
-
-DerivativeFunction = Callable[[np.ndarray], np.ndarray]
 
 
 def rollout(
@@ -231,11 +238,11 @@ def evaluate_model(
 
 
 def summarize_metrics(df_metrics: pd.DataFrame) -> pd.DataFrame:
-    """Summarize the metrics of each model and energy group.
+    """Summarize the metrics of each model, seed and energy group.
 
     Args:
-        df_metrics: One row per model and trajectory, with the columns `model`,
-            `energy_group`, `horizon`, `lyapunov_time`, `energy_drift` and
+        df_metrics: One row per model, seed and trajectory, with the columns `model`,
+            `seed`, `energy_group`, `horizon`, `lyapunov_time`, `energy_drift` and
             `derivative_error`.
 
     Returns:
@@ -247,7 +254,7 @@ def summarize_metrics(df_metrics: pd.DataFrame) -> pd.DataFrame:
     df_chaotic = df_metrics.assign(
         horizon_lyapunov=df_metrics["horizon"] / df_metrics["lyapunov_time"]
     )
-    grouped = df_chaotic.groupby(["energy_group", "model"], sort=False)
+    grouped = df_chaotic.groupby(["energy_group", "model", "seed"], sort=False)
     df_summary = grouped.agg(
         trajectories=("horizon", "size"),
         unreached=("horizon", lambda horizon: int(np.isinf(horizon).sum())),
@@ -293,43 +300,113 @@ def get_reference_models(physics: dict[str, float]) -> dict[str, DerivativeFunct
     }
 
 
-def main() -> None:
-    """Evaluate the reference models on the validation trajectories."""
-    config = load_config()
-    physics, ml = config["physics"], config["ml"]
+def load_selected_models(
+    config: dict[str, Any],
+) -> list[tuple[str, int, DerivativeFunction]]:
+    """Load every trained model chosen by the hyperparameter search.
+
+    Args:
+        config: Full project configuration.
+
+    Returns:
+        Name, seed and derivative function of each model.
+    """
+    output_directory = PROJECT_ROOT / config["ml"]["output_directory"]
+    train_states = load_split_states(config, "train").reshape(-1, 4)
+    scales = compute_scales(train_states, config["physics"])
+    models = []
+    for runs_path in sorted(output_directory.glob("runs_*.parquet")):
+        df_runs = pd.read_parquet(runs_path)
+        for run in df_runs[df_runs["selected"]].itertuples():
+            model_path = output_directory / "models" / run.file_stem
+            if run.model == "xgboost":
+                regressor = XGBRegressor()
+                regressor.load_model(f"{model_path}.ubj")
+                compute_derivatives = wrap_xgboost(regressor, *scales)
+            else:
+                network_class = NETWORK_CLASSES[run.model]
+                compute_derivatives = wrap_network(
+                    load_network(f"{model_path}.pt", network_class)
+                )
+            models.append((run.model, run.seed, compute_derivatives))
+    return models
+
+
+def load_evaluated_trajectories(config: dict[str, Any], split: str) -> pd.DataFrame:
+    """Load the energy group and Lyapunov time of the trajectories of one split.
+
+    The Lyapunov times are slow to compute, so they are cached for each dataset.
+
+    Args:
+        config: Full project configuration.
+        split: validation or test.
+
+    Returns:
+        One row per trajectory, ordered by `trajectory_id`.
+    """
+    ml = config["ml"]
     df_trajectories = pd.read_parquet(PROJECT_ROOT / config["dataset"]["output_path"])
     df_splits = assign_splits(df_trajectories, ml)
-    print(df_splits.groupby(["energy_group", "split"]).size().unstack(fill_value=0))
+    df_evaluated = df_splits[df_splits["split"] == split].reset_index()
 
-    train_states = select_states(
-        df_trajectories, df_splits.index[df_splits["split"] == "train"]
-    )
-    derivative_scales = compute_exact_derivatives(
-        train_states.reshape(-1, 4), physics
-    ).std(axis=0)
-
-    df_evaluated = df_splits[df_splits["split"] == "validation"].reset_index()
-    reference_states = select_states(df_trajectories, df_evaluated["trajectory_id"])
+    cache_path = PROJECT_ROOT / ml["output_directory"] / f"lyapunov_{split}.parquet"
+    if cache_path.exists():
+        df_cached = pd.read_parquet(cache_path)
+        if df_cached.drop(columns="lyapunov_time").equals(df_evaluated):
+            return df_cached
+    initial_states = load_split_states(config, split)[:, 0]
     with ProcessPoolExecutor(ml["worker_count"]) as executor:
-        df_evaluated["lyapunov_time"] = list(
-            executor.map(
-                partial(estimate_lyapunov_time, config=config), reference_states[:, 0]
-            )
-        )
+        estimate = partial(estimate_lyapunov_time, config=config)
+        df_evaluated["lyapunov_time"] = list(executor.map(estimate, initial_states))
+    df_evaluated.to_parquet(cache_path, index=False)
+    return df_evaluated
+
+
+def summarize_seeds(df_summary: pd.DataFrame) -> pd.DataFrame:
+    """Average the medians of the seeds of each model.
+
+    Args:
+        df_summary: Output of `summarize_metrics`.
+
+    Returns:
+        Mean and standard deviation over the seeds of the median of each metric and of
+        the number of unreached horizons.
+    """
+    median_columns = [name for name in df_summary if name.endswith("_median")]
+    grouped = df_summary.groupby(["energy_group", "model"], sort=False)
+    return grouped[["unreached", *median_columns]].agg(["mean", "std"])
+
+
+def main() -> None:
+    """Evaluate the reference and trained models on one split."""
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("--split", choices=["validation", "test"], default="validation")
+    split = parser.parse_args().split
+    config = load_config()
+    physics = config["physics"]
+
+    df_evaluated = load_evaluated_trajectories(config, split)
+    reference_states = load_split_states(config, split)
+    train_states = load_split_states(config, "train").reshape(-1, 4)
+    derivative_scales = compute_scales(train_states, physics)[1]
+    models = [
+        (name, 0, compute_derivatives)
+        for name, compute_derivatives in get_reference_models(physics).items()
+    ] + load_selected_models(config)
+
     model_tables = []
-    for name, compute_derivatives in get_reference_models(physics).items():
+    for name, seed, compute_derivatives in models:
         df_model, _ = evaluate_model(
             compute_derivatives, reference_states, derivative_scales, config
         )
-        model_tables.append(
-            pd.concat([df_evaluated, df_model], axis=1).assign(model=name)
-        )
+        df_model = pd.concat([df_evaluated, df_model], axis=1)
+        model_tables.append(df_model.assign(model=name, seed=seed))
     df_metrics = pd.concat(model_tables, ignore_index=True)
 
-    output_directory = PROJECT_ROOT / ml["output_directory"]
-    output_directory.mkdir(parents=True, exist_ok=True)
-    df_metrics.to_parquet(output_directory / "validation_metrics.parquet", index=False)
-    print(summarize_metrics(df_metrics).T.to_string(float_format="{:.3g}".format))
+    output_directory = PROJECT_ROOT / config["ml"]["output_directory"]
+    df_metrics.to_parquet(output_directory / f"{split}_metrics.parquet", index=False)
+    df_summary = summarize_seeds(summarize_metrics(df_metrics))
+    print(df_summary.T.to_string(float_format="{:.3g}".format))
 
 
 if __name__ == "__main__":
