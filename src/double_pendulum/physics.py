@@ -105,6 +105,45 @@ def momenta_to_velocities(state: np.ndarray, physics: dict[str, float]) -> np.nd
     return np.array([theta1, theta2, omega1, omega2])
 
 
+def compute_kinetic_energy(
+    state: np.ndarray, physics: dict[str, float]
+) -> np.ndarray | np.float64:
+    """Compute the kinetic energy.
+
+    Args:
+        state: (theta1, theta2, omega1, omega2) in [rad, rad, rad/s, rad/s].
+        physics: Parameters g [m/s^2], m1, m2 [kg], l1 and l2 [m].
+
+    Returns:
+        Kinetic energy [J], one value per sample.
+    """
+    m1, m2, l1, l2 = (physics[name] for name in ("m1", "m2", "l1", "l2"))
+    theta1, theta2, omega1, omega2 = state
+    return (
+        0.5 * (m1 + m2) * l1**2 * omega1**2
+        + 0.5 * m2 * l2**2 * omega2**2
+        + m2 * l1 * l2 * omega1 * omega2 * np.cos(theta1 - theta2)
+    )
+
+
+def compute_potential_energy(
+    state: np.ndarray, physics: dict[str, float]
+) -> np.ndarray | np.float64:
+    """Compute the potential energy, which is zero at the height of the pivot.
+
+    Args:
+        state: (theta1, theta2, omega1, omega2) in [rad, rad, rad/s, rad/s].
+        physics: Parameters g [m/s^2], m1, m2 [kg], l1 and l2 [m].
+
+    Returns:
+        Potential energy [J], one value per sample.
+    """
+    g, m1, m2 = physics["g"], physics["m1"], physics["m2"]
+    l1, l2 = physics["l1"], physics["l2"]
+    theta1, theta2 = state[:2]
+    return -(m1 + m2) * g * l1 * np.cos(theta1) - m2 * g * l2 * np.cos(theta2)
+
+
 def compute_energy(
     state: np.ndarray, physics: dict[str, float]
 ) -> np.ndarray | np.float64:
@@ -117,16 +156,6 @@ def compute_energy(
     Returns:
         Energy [J], one value per sample.
     """
-    g, m1, m2 = physics["g"], physics["m1"], physics["m2"]
-    l1, l2 = physics["l1"], physics["l2"]
-    theta1, theta2, omega1, omega2 = state
-
-    kinetic_energy = (
-        0.5 * (m1 + m2) * l1**2 * omega1**2
-        + 0.5 * m2 * l2**2 * omega2**2
-        + m2 * l1 * l2 * omega1 * omega2 * np.cos(theta1 - theta2)
+    return compute_kinetic_energy(state, physics) + compute_potential_energy(
+        state, physics
     )
-    potential_energy = -(m1 + m2) * g * l1 * np.cos(theta1) - m2 * g * l2 * np.cos(
-        theta2
-    )
-    return kinetic_energy + potential_energy

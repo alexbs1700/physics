@@ -5,7 +5,7 @@ from typing import Any
 import numpy as np
 from scipy.integrate import solve_ivp
 
-from double_pendulum.config import load_config
+from double_pendulum.config import get_initial_state, load_config
 from double_pendulum.physics import euler_lagrange_derivatives
 
 
@@ -157,11 +157,8 @@ def main() -> None:
     """Estimate and print the Lyapunov results for the configured trajectory."""
     config = load_config()
     lyapunov = config["lyapunov"]
-    initial_state = np.array(
-        [lyapunov[name] for name in ("theta1", "theta2", "omega1", "omega2")]
-    )
     local_exponents = compute_local_exponents(
-        initial_state, config["physics"], config["integration"], lyapunov
+        get_initial_state(lyapunov), config["physics"], config["integration"], lyapunov
     )
     exponent = float(local_exponents.mean())
     standard_error = compute_block_standard_error(

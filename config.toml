@@ -53,3 +53,17 @@ trail_duration = 0.8            # length of the trail [s]
 figure_size = 4.8               # side of the square figure [inch]
 dpi = 100                       # resolution [pixel/inch]
 output_path = "assets/double_pendulum.gif"  # relative to the project root
+
+[figures]
+# The chaotic trajectory of the figures is the reference one in [lyapunov].
+regular_theta1 = 0.5            # initial angle of the regular trajectory [rad]
+regular_theta2 = 0.5            # initial angle of the regular trajectory [rad]
+schematic_theta1 = 0.6          # angle drawn in the coordinate diagram [rad]
+schematic_theta2 = 1.0          # angle drawn in the coordinate diagram [rad]
+state_space_duration = 40.0     # time shown in the state space figure [s]
+energy_duration = 10.0          # time shown in the energy exchange figure [s]
+drift_duration = 100.0          # time shown in the energy drift figure [s]
+drift_tolerances = [1e-7, 1e-9, 1e-11]  # values of rtol and atol compared [-]
+separation_duration = 20.0      # time shown in the separation figure [s]
+dpi = 160                       # resolution [pixel/inch]
+output_directory = "docs/figures"  # relative to the project root

@@ -14,6 +14,7 @@ dependencies = [
 
 [project.scripts]
 create-animation = "double_pendulum.animation:main"
+create-figures = "double_pendulum.figures:main"
 generate-dataset = "double_pendulum.dataset:main"
 estimate-lyapunov = "double_pendulum.lyapunov:main"
 

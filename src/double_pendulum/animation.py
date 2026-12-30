@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FuncAnimation, PillowWriter
 
-from double_pendulum.config import PROJECT_ROOT, load_config
+from double_pendulum.config import PROJECT_ROOT, get_initial_state, load_config
 from double_pendulum.simulation import build_sample_times, simulate
 
 PENDULUM_COLORS = ("tab:blue", "tab:orange")
@@ -50,9 +50,7 @@ def simulate_pendulum_pair(
     sample_times = build_sample_times(
         animation["duration"], 1 / (animation["fps"] * animation["samples_per_frame"])
     )
-    first_state = np.array(
-        [animation[name] for name in ("theta1", "theta2", "omega1", "omega2")]
-    )
+    first_state = get_initial_state(animation)
     second_state = first_state + [animation["theta1_offset"], 0.0, 0.0, 0.0]
     states_by_pendulum = [
         simulate(state, sample_times, config["physics"], config["integration"])
