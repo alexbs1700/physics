@@ -39,3 +39,17 @@ theta_range = [-3.141592653589793, 3.141592653589793]  # initial angles [rad]
 omega_range = [-1.0, 1.0]                   # initial angular velocities [rad/s]
 seed = 42                                   # seed of the random generator [-]
 output_path = "data/trajectories.parquet"   # relative to the project root
+
+[animation]
+theta1 = 2.0                    # initial angle of the first pendulum [rad]
+theta2 = 2.5                    # initial angle of the first pendulum [rad]
+omega1 = 0.0                    # initial angular velocity [rad/s]
+omega2 = 0.0                    # initial angular velocity [rad/s]
+theta1_offset = 1e-3            # extra theta1 of the second pendulum [rad]
+duration = 15.0                 # length of the animation, in real time [s]
+fps = 25                        # frames per second [1/s]
+samples_per_frame = 4           # simulated points per frame, for smooth trails [-]
+trail_duration = 0.8            # length of the trail [s]
+figure_size = 4.8               # side of the square figure [inch]
+dpi = 100                       # resolution [pixel/inch]
+output_path = "assets/double_pendulum.gif"  # relative to the project root
