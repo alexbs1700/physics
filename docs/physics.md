@@ -293,7 +293,7 @@ energy of about 16 J:
 ![Energy drift of both formulations, and its dependence on the tolerance](figures/energy_drift.png)
 
 - **Left:** with the default tolerance both formulations stay within about
-  $3 \times 10^{-8}$ J. The slow trend is the real drift of the integrator, because DOP853 does
+  $4 \times 10^{-10}$ J. The slow trend is the real drift of the integrator, because DOP853 does
   not conserve energy exactly. Most of the narrow spikes are not drift: they come from
   interpolating between integration steps to obtain equally spaced samples, and the
   energy returns to the trend right after them.
@@ -448,18 +448,20 @@ t \approx \frac{1}{\lambda} \ln \frac{\delta_{\max}}{\delta_0} .
 The dependence on $\delta_0$ is logarithmic: making the initial error ten times smaller
 adds only $\ln(10) / \lambda \approx 2.3 / \lambda$ to the horizon. This is an estimate
 based on a mean rate. The growth rate varies along the trajectory, so individual
-horizons are scattered around it. In the figure above the estimate is 11.0 s, but that
+horizons are scattered around it. In the figure above the estimate is 11.3 s, but that
 particular pair reaches $\delta_{\max}$ earlier, at about 9 s.
 
 ### Consequence for the simulated data
 
 The same argument applies to the integrator, whose local errors act as small
 perturbations. Energy conservation does not reveal this, because an error along the
-energy surface leaves the energy unchanged. Reintegrating the default dataset with
-`rtol = atol = 1e-13` instead of `1e-11`, 30 of the 100 trajectories differ by more
-than 0.1 rad in the angles before 20 s, the earliest at 13.6 s. After that point a
-trajectory still conserves energy, but it should not be taken as the exact solution for
-its initial condition.
+energy surface leaves the energy unchanged. Comparing both formulations, which make different errors, shows
+when the solutions stop being reliable. With `rtol = atol = 1e-11`, 4 of the 400 dataset
+trajectories differ by more than 0.1 rad in the angles before 12 s. With the default
+tolerance of `1e-13`, none does: the largest difference is 0.02 rad, and the first
+trajectory to exceed 0.1 rad does so at 13.3 s. This is why the dataset stops at 12 s.
+After its own limit a trajectory still conserves energy, but it should not be taken as
+the exact solution for its initial condition.
 
 ## References
 

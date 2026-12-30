@@ -27,10 +27,10 @@ With the default configuration:
 
 | Quantity | Value |
 | --- | --- |
-| Largest Lyapunov exponent | 1.46 ± 0.02 1/s |
-| Lyapunov time | 0.68 s |
-| Prediction horizon, error from 1e-8 to 0.1 | 11.0 s |
-| Largest energy drift in the dataset (20 s) | 1.7e-8 J |
+| Largest Lyapunov exponent | 1.43 ± 0.02 1/s |
+| Lyapunov time | 0.70 s |
+| Prediction horizon, error from 1e-8 to 0.1 | 11.3 s |
+| Largest energy drift in the dataset (12 s) | 2.9e-10 J |
 
 The exponent belongs to one reference trajectory. Other initial conditions give other
 values, and some are not chaotic.
@@ -67,10 +67,9 @@ The dataset has one row per sample:
 | `energy` | Total energy, zero potential at the pivot | J |
 
 The data are not in the repository. The same seed, configuration and locked dependencies
-reproduce them, although chaos can amplify rounding differences between platforms. For
-the same reason, the last seconds of the most chaotic trajectories are not exact
-solutions for their initial condition
-([details](docs/physics.md#consequence-for-the-simulated-data)).
+reproduce them, although chaos can amplify rounding differences between platforms. The
+trajectories last 12 s because longer ones would stop being accurate solutions for their
+initial condition ([details](docs/physics.md#consequence-for-the-simulated-data)).
 
 ## Development
 
