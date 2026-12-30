@@ -14,3 +14,21 @@ rtol = 1e-11                    # relative tolerance [-]
 atol = 1e-11                    # absolute tolerance [units of each state variable]
 duration = 20.0                 # length of each simulated trajectory [s]
 sampling_interval = 0.01        # time between stored samples [s]
+
+[lyapunov]
+# Separations use the norm of (theta1, theta2, omega1 / omega_0, omega2 / omega_0),
+# with omega_0 = sqrt(g / l1). See docs/physics.md.
+theta1 = 2.0                    # initial angle of the reference trajectory [rad]
+theta2 = 2.5                    # initial angle of the reference trajectory [rad]
+omega1 = 0.0                    # initial angular velocity [rad/s]
+omega2 = 0.0                    # initial angular velocity [rad/s]
+delta_0 = 1e-8                  # initial separation, restored at each step [-]
+delta_max = 0.1                 # tolerable prediction error [-]
+renormalization_interval = 0.5  # time between renormalizations [s]
+transient_time = 50.0           # initial time discarded from the average [s]
+total_time = 2050.0             # total time, transient included [s]
+block_count = 20                # time blocks used to estimate the standard error [-]
+minimum_significance = 5.0      # required exponent / standard error [-]
+# Regular orbits separate linearly, so their exponent decays as ln(t) / t instead of
+# being zero. This floor is well above ln(2000) / 2000 = 0.004 1/s.
+minimum_exponent = 0.05         # smallest exponent accepted as chaotic [1/s]
