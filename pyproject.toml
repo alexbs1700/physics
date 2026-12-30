@@ -28,6 +28,13 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+ml = [
+    "ipykernel>=7.4.0",
+    "nbconvert>=7.18.0",
+    "scikit-learn>=1.10.0",
+    "torch>=2.16.0",
+    "xgboost>=3.5.0",
+]
 
 [tool.ruff]
 line-length = 88
