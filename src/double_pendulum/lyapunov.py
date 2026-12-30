@@ -11,7 +11,7 @@ from double_pendulum.physics import euler_lagrange_derivatives
 
 def compute_phase_space_norm(
     displacement: np.ndarray, physics: dict[str, float]
-) -> float:
+) -> np.ndarray | np.float64:
     """Compute the dimensionless norm used to measure separations.
 
     Angular velocities are divided by omega_0 = sqrt(g / l1), so that every component
@@ -19,14 +19,15 @@ def compute_phase_space_norm(
 
     Args:
         displacement: Difference between two (theta1, theta2, omega1, omega2) states,
-            in [rad, rad, rad/s, rad/s].
+            in [rad, rad, rad/s, rad/s], with shape `(4,)` or `(4, ...)`.
         physics: `physics` section of the configuration.
 
     Returns:
-        Euclidean norm of the scaled displacement [-].
+        Euclidean norm of the scaled displacement along the first axis [-].
     """
     omega_0 = np.sqrt(physics["g"] / physics["l1"])
-    return float(np.linalg.norm(displacement / [1.0, 1.0, omega_0, omega_0]))
+    scaled_displacement = (displacement.T / [1.0, 1.0, omega_0, omega_0]).T
+    return np.linalg.norm(scaled_displacement, axis=0)
 
 
 def pair_derivatives(

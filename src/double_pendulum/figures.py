@@ -314,10 +314,7 @@ def create_separation_figure(config: dict[str, Any]) -> Figure:
         simulate(state, sample_times, physics, integration)
         for state in (initial_state, initial_state + displacement)
     )
-    separations = [
-        compute_phase_space_norm(difference, physics)
-        for difference in (perturbed_states - reference_states).T
-    ]
+    separations = compute_phase_space_norm(perturbed_states - reference_states, physics)
 
     figure, axes = plt.subplots(figsize=(7, 3.8), layout="constrained")
     axes.semilogy(sample_times, separations, color=BLUE, label=r"Simulated $\delta(t)$")
