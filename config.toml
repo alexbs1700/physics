@@ -112,3 +112,8 @@ learning_rate = [1e-3, 3e-3]    # initial learning rate [-]
 max_depth = [6, 8, 10]          # depth of each tree [-]
 min_child_weight = [1, 10]      # smallest number of states in a leaf [-]
 learning_rate = [0.1, 0.3]      # shrinkage of each tree [-]
+
+[ml.report]
+bootstrap_count = 10000         # resamples of the confidence intervals [-]
+bootstrap_seed = 0              # seed of the resamples [-]
+animation_path = "assets/model_comparison.gif"  # relative to the project root

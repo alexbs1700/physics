@@ -237,6 +237,43 @@ def evaluate_model(
     return df_metrics, predicted_states
 
 
+def compute_median_curves(
+    predicted_states: np.ndarray,
+    reference_states: np.ndarray,
+    energy_groups: pd.Series,
+    config: dict[str, Any],
+) -> pd.DataFrame:
+    """Compute the median error and energy drift of each group at each time.
+
+    Args:
+        predicted_states: Canonical states with shape `(n, time, 4)`.
+        reference_states: Canonical states with the same shape.
+        energy_groups: Energy group of each trajectory.
+        config: Full project configuration.
+
+    Returns:
+        One row per group and time [s], with the dimensionless `separation` and
+        `energy_drift`.
+    """
+    physics = config["physics"]
+    separations = compute_separation(predicted_states, reference_states, physics)
+    drifts = compute_relative_energy_drift(predicted_states, physics)
+    sampling_interval = config["integration"]["sampling_interval"]
+    group_tables = []
+    for energy_group in energy_groups.unique():
+        in_group = (energy_groups == energy_group).to_numpy()
+        df_group = pd.DataFrame(
+            {
+                "energy_group": energy_group,
+                "time": np.arange(separations.shape[1]) * sampling_interval,
+                "separation": np.median(separations[in_group], axis=0),
+                "energy_drift": np.median(drifts[in_group], axis=0),
+            }
+        )
+        group_tables.append(df_group)
+    return pd.concat(group_tables, ignore_index=True)
+
+
 def summarize_metrics(df_metrics: pd.DataFrame) -> pd.DataFrame:
     """Summarize the metrics of each model, seed and energy group.
 
@@ -395,17 +432,24 @@ def main() -> None:
         for name, compute_derivatives in get_reference_models(physics).items()
     ] + load_selected_models(config)
 
-    model_tables = []
+    model_tables, curve_tables = [], []
     for name, seed, compute_derivatives in models:
-        df_model, _ = evaluate_model(
+        df_model, predicted_states = evaluate_model(
             compute_derivatives, reference_states, derivative_scales, config
         )
         df_model = pd.concat([df_evaluated, df_model], axis=1)
         model_tables.append(df_model.assign(model=name, seed=seed))
+        df_curves = compute_median_curves(
+            predicted_states, reference_states, df_evaluated["energy_group"], config
+        )
+        curve_tables.append(df_curves.assign(model=name, seed=seed))
     df_metrics = pd.concat(model_tables, ignore_index=True)
 
     output_directory = PROJECT_ROOT / config["ml"]["output_directory"]
     df_metrics.to_parquet(output_directory / f"{split}_metrics.parquet", index=False)
+    pd.concat(curve_tables, ignore_index=True).to_parquet(
+        output_directory / f"{split}_curves.parquet", index=False
+    )
     df_summary = summarize_seeds(summarize_metrics(df_metrics))
     print(df_summary.T.to_string(float_format="{:.3g}".format))
 
