@@ -13,6 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
+generate-dataset = "double_pendulum.dataset:main"
 estimate-lyapunov = "double_pendulum.lyapunov:main"
 
 [build-system]

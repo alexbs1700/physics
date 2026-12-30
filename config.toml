@@ -32,3 +32,10 @@ minimum_significance = 5.0      # required exponent / standard error [-]
 # Regular orbits separate linearly, so their exponent decays as ln(t) / t instead of
 # being zero. This floor is well above ln(2000) / 2000 = 0.004 1/s.
 minimum_exponent = 0.05         # smallest exponent accepted as chaotic [1/s]
+
+[dataset]
+trajectory_count = 100                      # number of simulated trajectories [-]
+theta_range = [-3.141592653589793, 3.141592653589793]  # initial angles [rad]
+omega_range = [-1.0, 1.0]                   # initial angular velocities [rad/s]
+seed = 42                                   # seed of the random generator [-]
+output_path = "data/trajectories.parquet"   # relative to the project root
