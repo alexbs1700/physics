@@ -99,6 +99,19 @@ uv run --group ml jupyter nbconvert --to notebook --execute --inplace \
 The times are for an Apple M4, using only the CPU. Models and metrics are saved in
 `data/ml/`, outside git.
 
+Training and evaluation are tracked with MLflow in a local database, `data/mlflow/`. Each
+training is a run with its hyperparameters, loss curve, validation scores and git commit.
+The evaluation adds its metrics to the runs of the selected models. To compare them at
+<http://127.0.0.1:5001>:
+
+```bash
+MLFLOW_DISABLE_TELEMETRY=true uv run --group ml mlflow ui --port 5001 \
+  --backend-store-uri sqlite:///data/mlflow/mlflow.db
+```
+
+A horizon that is never reached is infinite, so its metric is missing and `unreached`
+counts those trajectories. The model files are not copied to MLflow because of their size.
+
 The dataset has one row per sample:
 
 | Column | Meaning | Unit |
@@ -147,6 +160,7 @@ src/double_pendulum/
     losses.py             data and energy losses
     train.py              training and hyperparameter search
     evaluate.py           rollouts and metrics
+    tracking.py           experiment tracking with MLflow
     report.py             figures, paired comparison and GIF
 tests/                    checks of the physics and the models
 ```
