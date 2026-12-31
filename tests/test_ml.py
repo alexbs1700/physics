@@ -1,3 +1,6 @@
+import json
+
+import mlflow
 import numpy as np
 import pandas as pd
 import pytest
@@ -13,6 +16,7 @@ from double_pendulum.ml.losses import (
     compute_power_scale,
 )
 from double_pendulum.ml.models import apply_hamilton_equations
+from double_pendulum.ml.tracking import log_evaluation, log_training_runs
 
 CONFIG = load_config()
 STATES = np.random.default_rng(0).uniform(-4, 4, (100, 4))
@@ -118,3 +122,50 @@ def test_xgboost_objective_matches_finite_differences():
         assert hessian_diagonal[row, column] == pytest.approx(
             numerical_hessian, rel=1e-2
         )
+
+
+def test_evaluation_is_added_to_the_run_of_the_selected_model(tmp_path):
+    tracking = CONFIG["ml"]["tracking"] | {"directory": str(tmp_path)}
+    config = CONFIG | {"ml": CONFIG["ml"] | {"tracking": tracking}}
+    run = {
+        "model": "mlp",
+        "seed": 0,
+        "settings": json.dumps({"width": 64}),
+        "training_time": 1.0,
+        "loss_history": [1.0, 0.5],
+        "mean_horizon": 3.0,
+        "derivative_error": 0.1,
+        "energy_drift": 0.2,
+    }
+    df_runs = pd.DataFrame(
+        [
+            run | {"file_stem": "chosen", "selected": True},
+            run | {"file_stem": "discarded", "selected": False},
+        ]
+    )
+    df_summary = pd.DataFrame(
+        {"horizon_median": [2.0, np.inf], "unreached": [0, 50]},
+        index=pd.MultiIndex.from_tuples(
+            [("high", "mlp", 0), ("high", "Exact equations", 0)],
+            names=["energy_group", "model", "seed"],
+        ),
+    )
+
+    log_training_runs(df_runs, config)
+    log_evaluation(df_summary, "test", config)
+    log_evaluation(df_summary, "test", config)
+
+    df_logged = mlflow.search_runs().set_index("tags.mlflow.runName")
+    horizons = df_logged["metrics.test_high/horizon_median"]
+    assert set(df_logged.index) == {"chosen", "discarded", "Exact equations"}
+    assert horizons["chosen"] == 2.0
+    assert horizons[["discarded", "Exact equations"]].isna().all()
+    assert df_logged.loc["Exact equations", "metrics.test_high/unreached"] == 50
+    history = mlflow.MlflowClient().get_metric_history(
+        df_logged.loc["chosen", "run_id"], "loss/training"
+    )
+    interval = CONFIG["ml"]["training"]["history_interval"]
+    assert [(point.step, point.value) for point in history] == [
+        (0, 1.0),
+        (interval, 0.5),
+    ]

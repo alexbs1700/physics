@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import time
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -34,6 +35,7 @@ from double_pendulum.ml.models import (
     wrap_network,
     wrap_xgboost,
 )
+from double_pendulum.ml.tracking import log_training_runs
 
 
 def train_network(
@@ -42,7 +44,7 @@ def train_network(
     physics: dict[str, float],
     settings: dict[str, Any],
     training: dict[str, Any],
-) -> None:
+) -> list[float]:
     """Train a network in place on random batches of states.
 
     Args:
@@ -52,6 +54,9 @@ def train_network(
         settings: Hyperparameters, with `learning_rate` and optionally `lambda_energy`,
             the weight of the energy loss.
         training: `ml.training` section of the configuration.
+
+    Returns:
+        Loss of one batch every `history_interval` steps [-].
     """
     state_tensor = torch.from_numpy(states).float()
     target_tensor = torch.from_numpy(compute_exact_derivatives(states, physics)).float()
@@ -61,7 +66,8 @@ def train_network(
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
         optimizer, training["step_count"]
     )
-    for _ in range(training["step_count"]):
+    loss_history = []
+    for step in range(training["step_count"]):
         batch = torch.randint(len(state_tensor), (training["batch_size"],))
         predictions, targets = network(state_tensor[batch]), target_tensor[batch]
         loss = compute_data_loss(predictions, targets, network.derivative_scales)
@@ -69,15 +75,18 @@ def train_network(
             loss = loss + lambda_energy * compute_energy_loss(
                 predictions, targets, power_scale
             )
+        if step % training["history_interval"] == 0:
+            loss_history.append(loss.item())
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
         scheduler.step()
+    return loss_history
 
 
 def fit_network(
     model_name: str, settings: dict[str, Any], seed: int, config: dict[str, Any]
-) -> nn.Module:
+) -> tuple[nn.Module, list[float]]:
     """Create and train one network.
 
     Args:
@@ -88,7 +97,7 @@ def fit_network(
         config: Full project configuration.
 
     Returns:
-        Trained network.
+        Trained network and its loss history.
     """
     # Runs are parallel processes, so each one uses a single thread.
     torch.set_num_threads(1)
@@ -99,17 +108,19 @@ def fit_network(
         settings["depth"],
         *compute_scales(states, config["physics"]),
     )
-    train_network(
+    loss_history = train_network(
         network,
         states,
         config["physics"],
         settings,
         config["ml"]["training"],
     )
-    return network
+    return network, loss_history
 
 
-def fit_xgboost(settings: dict[str, Any], config: dict[str, Any]) -> XGBRegressor:
+def fit_xgboost(
+    settings: dict[str, Any], config: dict[str, Any]
+) -> tuple[XGBRegressor, list[float]]:
     """Fit XGBoost to the scaled derivatives.
 
     The number of trees is chosen with early stopping on the validation derivatives.
@@ -120,7 +131,8 @@ def fit_xgboost(settings: dict[str, Any], config: dict[str, Any]) -> XGBRegresso
         config: Full project configuration.
 
     Returns:
-        Fitted model.
+        Fitted model, and the root mean square error of the scaled validation
+        derivatives every `history_interval` trees [-].
     """
     physics, xgboost = config["physics"], config["ml"]["xgboost"]
     train_states = load_split_states(config, "train").reshape(-1, 4)
@@ -153,7 +165,8 @@ def fit_xgboost(settings: dict[str, Any], config: dict[str, Any]) -> XGBRegresso
         eval_set=[(validation_inputs, validation_targets)],
         verbose=False,
     )
-    return regressor
+    validation_errors = regressor.evals_result()["validation_0"]["rmse"]
+    return regressor, validation_errors[:: xgboost["history_interval"]]
 
 
 def score_on_validation(
@@ -197,21 +210,24 @@ def fit_model(
         config: Full project configuration.
 
     Returns:
-        Settings and validation scores.
+        Settings, training time [s], loss history and validation scores.
     """
     models_directory = PROJECT_ROOT / config["ml"]["output_directory"] / "models"
     models_directory.mkdir(parents=True, exist_ok=True)
     settings_label = "_".join(f"{name}={value}" for name, value in settings.items())
     file_stem = f"{model_name}_{settings_label}_seed={seed}"
+    start_time = time.perf_counter()
     if model_name == "xgboost":
-        regressor = fit_xgboost(settings, config)
+        regressor, loss_history = fit_xgboost(settings, config)
+        training_time = time.perf_counter() - start_time
         regressor.save_model(models_directory / f"{file_stem}.ubj")
         train_states = load_split_states(config, "train").reshape(-1, 4)
         compute_derivatives = wrap_xgboost(
             regressor, *compute_scales(train_states, config["physics"])
         )
     else:
-        network = fit_network(model_name, settings, seed, config)
+        network, loss_history = fit_network(model_name, settings, seed, config)
+        training_time = time.perf_counter() - start_time
         save_network(models_directory / f"{file_stem}.pt", network, settings)
         compute_derivatives = wrap_network(network)
     return {
@@ -219,6 +235,8 @@ def fit_model(
         "seed": seed,
         "file_stem": file_stem,
         "settings": json.dumps(settings),
+        "training_time": training_time,
+        "loss_history": loss_history,
         **score_on_validation(compute_derivatives, config),
     }
 
@@ -321,7 +339,7 @@ def train_energy_variants(
 
 
 def main() -> None:
-    """Search and train every model, and save the validation scores."""
+    """Search and train every model, and save and track the validation scores."""
     config = load_config()
     output_directory = PROJECT_ROOT / config["ml"]["output_directory"]
     output_directory.mkdir(parents=True, exist_ok=True)
@@ -335,7 +353,9 @@ def main() -> None:
                 df_table.to_parquet(
                     output_directory / f"runs_{model_name}{suffix}.parquet"
                 )
-                print(df_table.drop(columns="file_stem").to_string(), flush=True)
+                log_training_runs(df_table, config)
+                df_printed = df_table.drop(columns=["file_stem", "loss_history"])
+                print(df_printed.to_string(), flush=True)
 
 
 if __name__ == "__main__":

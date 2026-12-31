@@ -29,6 +29,7 @@ from double_pendulum.ml.models import (
     wrap_network,
     wrap_xgboost,
 )
+from double_pendulum.ml.tracking import log_evaluation
 from double_pendulum.physics import compute_energy, momenta_to_velocities
 
 
@@ -450,8 +451,9 @@ def main() -> None:
     pd.concat(curve_tables, ignore_index=True).to_parquet(
         output_directory / f"{split}_curves.parquet", index=False
     )
-    df_summary = summarize_seeds(summarize_metrics(df_metrics))
-    print(df_summary.T.to_string(float_format="{:.3g}".format))
+    df_summary = summarize_metrics(df_metrics)
+    log_evaluation(df_summary, split, config)
+    print(summarize_seeds(df_summary).T.to_string(float_format="{:.3g}".format))
 
 
 if __name__ == "__main__":

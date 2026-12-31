@@ -85,11 +85,13 @@ output_directory = "data/ml"    # models and metrics, relative to the project ro
 # Every network is trained with Adam and a cosine learning rate that decays to zero.
 step_count = 50000              # optimizer steps [-]
 batch_size = 1024               # states per step [-]
+history_interval = 500          # steps between the losses sent to MLflow [-]
 seeds = [0, 1, 2]               # seeds of the final networks, the first for the search
 
 [ml.xgboost]
 tree_count = 1000               # maximum number of trees per output [-]
 early_stopping_rounds = 50      # rounds without a better validation error [-]
+history_interval = 10           # trees between the errors sent to MLflow [-]
 
 [ml.energy_loss]
 # The loss is data_loss + lambda_energy * energy_loss. Both terms are dimensionless, see
@@ -112,6 +114,10 @@ learning_rate = [1e-3, 3e-3]    # initial learning rate [-]
 max_depth = [6, 8, 10]          # depth of each tree [-]
 min_child_weight = [1, 10]      # smallest number of states in a leaf [-]
 learning_rate = [0.1, 0.3]      # shrinkage of each tree [-]
+
+[ml.tracking]
+directory = "data/mlflow"        # MLflow database, relative to the project root
+experiment_name = "double-pendulum"
 
 [ml.report]
 bootstrap_count = 10000         # resamples of the confidence intervals [-]
